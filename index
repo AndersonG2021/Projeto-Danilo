@@ -1,0 +1,419 @@
+import React, { useState, useMemo } from 'react';
+import { 
+  Menu, Search, Plus, Bell, LayoutGrid, List, 
+  MoreHorizontal, ChevronDown, CheckCircle2, 
+  Circle, Clock, XCircle, AlertCircle, ArrowUp, 
+  ArrowRight, ArrowDown, LayoutTemplate, Layers, 
+  FileText, Settings, User, X
+} from 'lucide-react';
+
+// --- DADOS MOCKADOS E CONFIGURAÇÕES ---
+
+const STATUSES = {
+  backlog: { id: 'backlog', label: 'Backlog', icon: Circle, color: 'text-gray-500' },
+  todo: { id: 'todo', label: 'A Fazer', icon: Circle, color: 'text-blue-500' },
+  in_progress: { id: 'in_progress', label: 'Em Progresso', icon: Clock, color: 'text-yellow-500' },
+  done: { id: 'done', label: 'Concluído', icon: CheckCircle2, color: 'text-green-500' },
+  cancelled: { id: 'cancelled', label: 'Cancelado', icon: XCircle, color: 'text-red-500' }
+};
+
+const PRIORITIES = {
+  urgent: { id: 'urgent', label: 'Urgente', icon: AlertCircle, color: 'text-red-500' },
+  high: { id: 'high', label: 'Alta', icon: ArrowUp, color: 'text-orange-500' },
+  medium: { id: 'medium', label: 'Média', icon: ArrowRight, color: 'text-yellow-500' },
+  low: { id: 'low', label: 'Baixa', icon: ArrowDown, color: 'text-blue-500' },
+  none: { id: 'none', label: 'Nenhuma', icon: MoreHorizontal, color: 'text-gray-500' }
+};
+
+const INITIAL_ISSUES = [
+  { id: 'PLN-1', title: 'Implementar autenticação OAuth 2.0', status: 'in_progress', priority: 'high', assignee: 'João S.' },
+  { id: 'PLN-2', title: 'Criar visualização de Quadro Kanban', status: 'done', priority: 'urgent', assignee: 'Maria A.' },
+  { id: 'PLN-3', title: 'Otimizar queries do banco de dados relacional', status: 'todo', priority: 'medium', assignee: 'Pedro C.' },
+  { id: 'PLN-4', title: 'Escrever documentação da API REST', status: 'backlog', priority: 'low', assignee: 'Ana B.' },
+  { id: 'PLN-5', title: 'Corrigir bug de renderização no Safari', status: 'in_progress', priority: 'urgent', assignee: 'João S.' },
+  { id: 'PLN-6', title: 'Pesquisa de mercado para novos recursos', status: 'cancelled', priority: 'none', assignee: 'Carlos E.' },
+];
+
+// --- COMPONENTES PRINCIPAIS ---
+
+export default function PlaneCloneApp() {
+  const [issues, setIssues] = useState(INITIAL_ISSUES);
+  const [activeView, setActiveView] = useState('board'); // 'list' ou 'board'
+  const [activeTab, setActiveTab] = useState('issues');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+
+  // Função para adicionar um novo Item de Trabalho (Issue)
+  const addIssue = (newIssue) => {
+    setIssues([...issues, { ...newIssue, id: `PLN-${issues.length + 1}` }]);
+    setIsCreateModalOpen(false);
+  };
+
+  // Função para atualizar o status de uma Issue
+  const updateIssueStatus = (id, newStatus) => {
+    setIssues(issues.map(issue => issue.id === id ? { ...issue, status: newStatus } : issue));
+  };
+
+  return (
+    <div className="flex h-screen bg-[#0f1115] text-gray-200 font-sans overflow-hidden">
+      
+      {/* BARRA LATERAL (SIDEBAR) */}
+      <aside className={`flex flex-col bg-[#16181d] border-r border-gray-800 transition-all duration-300 ${isSidebarOpen ? 'w-64' : 'w-0 -translate-x-full absolute'} z-20 h-full md:relative md:translate-x-0`}>
+        <div className="flex items-center justify-between p-4 border-b border-gray-800">
+          <div className="flex items-center gap-2 font-semibold text-white">
+            <div className="w-6 h-6 bg-blue-600 rounded flex items-center justify-center text-xs">P</div>
+            Workspace
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+          <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 mt-4 px-3">Planejamento</div>
+          
+          <NavItem icon={LayoutTemplate} label="Itens de Trabalho" active={activeTab === 'issues'} onClick={() => setActiveTab('issues')} />
+          <NavItem icon={Layers} label="Ciclos" active={activeTab === 'cycles'} onClick={() => setActiveTab('cycles')} />
+          <NavItem icon={LayoutGrid} label="Módulos" active={activeTab === 'modules'} onClick={() => setActiveTab('modules')} />
+          <NavItem icon={FileText} label="Páginas" active={activeTab === 'pages'} onClick={() => setActiveTab('pages')} />
+        </nav>
+
+        <div className="p-3 border-t border-gray-800">
+          <NavItem icon={Settings} label="Configurações" />
+          <div className="flex items-center gap-3 px-3 py-2 mt-2 rounded-md hover:bg-gray-800 cursor-pointer">
+            <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center">
+              <User size={16} />
+            </div>
+            <div className="flex-1 truncate">
+              <p className="text-sm font-medium">Usuário Teste</p>
+              <p className="text-xs text-gray-500">Free Plan</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* ÁREA PRINCIPAL */}
+      <main className="flex-1 flex flex-col h-full overflow-hidden relative">
+        
+        {/* CABEÇALHO (HEADER) */}
+        <header className="flex items-center justify-between px-6 py-4 border-b border-gray-800 bg-[#0f1115]">
+          <div className="flex items-center gap-4">
+            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="md:hidden text-gray-400 hover:text-white">
+              <Menu size={20} />
+            </button>
+            <h1 className="text-lg font-semibold text-white">Todos os Itens</h1>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="relative hidden md:block">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
+              <input 
+                type="text" 
+                placeholder="Pesquisar..." 
+                className="bg-gray-800 border border-gray-700 text-sm rounded-md pl-9 pr-4 py-1.5 focus:outline-none focus:border-blue-500 text-white w-64"
+              />
+            </div>
+            
+            <button className="text-gray-400 hover:text-white">
+              <Bell size={20} />
+            </button>
+            
+            <button 
+              onClick={() => setIsCreateModalOpen(true)}
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-md text-sm font-medium transition-colors"
+            >
+              <Plus size={16} />
+              <span className="hidden sm:inline">Novo Item</span>
+            </button>
+          </div>
+        </header>
+
+        {/* BARRA DE FERRAMENTAS (TOOLBAR) */}
+        {activeTab === 'issues' && (
+          <div className="flex items-center justify-between px-6 py-2 border-b border-gray-800 bg-[#0f1115]">
+            <div className="flex bg-gray-800 p-0.5 rounded-md">
+              <button 
+                onClick={() => setActiveView('list')}
+                className={`p-1.5 rounded flex items-center justify-center ${activeView === 'list' ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+                title="Visualização em Lista"
+              >
+                <List size={16} />
+              </button>
+              <button 
+                onClick={() => setActiveView('board')}
+                className={`p-1.5 rounded flex items-center justify-center ${activeView === 'board' ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-gray-200'}`}
+                title="Visualização em Quadro"
+              >
+                <LayoutGrid size={16} />
+              </button>
+            </div>
+            <div className="flex items-center gap-3 text-sm text-gray-400">
+              <button className="hover:text-white flex items-center gap-1">Agrupar <ChevronDown size={14}/></button>
+              <button className="hover:text-white flex items-center gap-1">Filtrar <ChevronDown size={14}/></button>
+            </div>
+          </div>
+        )}
+
+        {/* CONTEÚDO PRINCIPAL (WORKSPACE) */}
+        <div className="flex-1 overflow-auto bg-[#0f1115] p-6">
+          {activeTab === 'issues' ? (
+            activeView === 'board' ? (
+              <BoardView issues={issues} updateStatus={updateIssueStatus} />
+            ) : (
+              <ListView issues={issues} updateStatus={updateIssueStatus} />
+            )
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full text-gray-500">
+              <Layers size={48} className="mb-4 opacity-20" />
+              <h2 className="text-xl font-medium text-gray-300">Área em Construção</h2>
+              <p className="mt-2 text-sm">A aba "{activeTab}" não foi implementada neste protótipo.</p>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* MODAL DE CRIAÇÃO DE ISSUE */}
+      {isCreateModalOpen && (
+        <CreateIssueModal 
+          onClose={() => setIsCreateModalOpen(false)} 
+          onSubmit={addIssue} 
+        />
+      )}
+    </div>
+  );
+}
+
+// --- SUB-COMPONENTES ---
+
+function NavItem({ icon: Icon, label, active, onClick }) {
+  return (
+    <button 
+      onClick={onClick}
+      className={`w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors text-sm font-medium
+        ${active ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-800/50 hover:text-gray-200'}`}
+    >
+      <Icon size={18} />
+      {label}
+    </button>
+  );
+}
+
+// VISUALIZAÇÃO EM QUADRO (KANBAN)
+function BoardView({ issues, updateStatus }) {
+  // Agrupa os itens por status
+  const groupedIssues = useMemo(() => {
+    const groups = { backlog: [], todo: [], in_progress: [], done: [], cancelled: [] };
+    issues.forEach(issue => {
+      if (groups[issue.status]) groups[issue.status].push(issue);
+    });
+    return groups;
+  }, [issues]);
+
+  return (
+    <div className="flex gap-6 h-full items-start overflow-x-auto pb-4">
+      {Object.entries(STATUSES).map(([statusId, statusConfig]) => (
+        <div key={statusId} className="flex-shrink-0 w-80 flex flex-col max-h-full">
+          {/* Cabeçalho da Coluna */}
+          <div className="flex items-center justify-between mb-3 px-1">
+            <div className="flex items-center gap-2">
+              <statusConfig.icon size={16} className={statusConfig.color} />
+              <span className="font-medium text-sm text-gray-200">{statusConfig.label}</span>
+              <span className="text-xs bg-gray-800 text-gray-400 px-2 py-0.5 rounded-full">
+                {groupedIssues[statusId].length}
+              </span>
+            </div>
+            <button className="text-gray-500 hover:text-gray-300"><Plus size={16}/></button>
+          </div>
+
+          {/* Cartões da Coluna */}
+          <div className="flex-1 overflow-y-auto space-y-3 pr-1 pb-2">
+            {groupedIssues[statusId].map(issue => (
+              <IssueCard key={issue.id} issue={issue} updateStatus={updateStatus} />
+            ))}
+            {groupedIssues[statusId].length === 0 && (
+              <div className="border border-dashed border-gray-800 rounded-lg h-24 flex items-center justify-center text-gray-600 text-sm">
+                Sem itens
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// VISUALIZAÇÃO EM LISTA
+function ListView({ issues, updateStatus }) {
+  return (
+    <div className="max-w-5xl mx-auto border border-gray-800 rounded-lg overflow-hidden bg-[#16181d]">
+      <div className="grid grid-cols-12 gap-4 p-3 border-b border-gray-800 text-xs font-semibold text-gray-400 uppercase tracking-wider bg-gray-800/30">
+        <div className="col-span-1">ID</div>
+        <div className="col-span-6">Título do Item</div>
+        <div className="col-span-2">Status</div>
+        <div className="col-span-1">Prioridade</div>
+        <div className="col-span-2">Responsável</div>
+      </div>
+      <div className="divide-y divide-gray-800">
+        {issues.map(issue => {
+          const StatusIcon = STATUSES[issue.status].icon;
+          const PriorityIcon = PRIORITIES[issue.priority].icon;
+          
+          return (
+            <div key={issue.id} className="grid grid-cols-12 gap-4 p-3 items-center hover:bg-gray-800/40 transition-colors group">
+              <div className="col-span-1 text-xs text-gray-500">{issue.id}</div>
+              <div className="col-span-6 text-sm font-medium text-gray-200 pr-4 truncate">
+                {issue.title}
+              </div>
+              <div className="col-span-2 flex items-center">
+                 <select 
+                    value={issue.status}
+                    onChange={(e) => updateStatus(issue.id, e.target.value)}
+                    className="bg-transparent text-sm text-gray-300 border border-transparent hover:border-gray-700 rounded p-1 cursor-pointer focus:outline-none appearance-none"
+                  >
+                    {Object.entries(STATUSES).map(([id, stat]) => (
+                      <option key={id} value={id} className="bg-gray-900">{stat.label}</option>
+                    ))}
+                  </select>
+              </div>
+              <div className="col-span-1 flex items-center gap-1.5 text-xs text-gray-400">
+                <PriorityIcon size={14} className={PRIORITIES[issue.priority].color} />
+              </div>
+              <div className="col-span-2 flex items-center gap-2">
+                 <div className="w-5 h-5 rounded-full bg-blue-900 text-blue-300 flex items-center justify-center text-[10px] font-bold">
+                  {issue.assignee.charAt(0)}
+                </div>
+                <span className="text-xs text-gray-400 truncate">{issue.assignee}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// CARTÃO DE ISSUE (Para o Kanban)
+function IssueCard({ issue, updateStatus }) {
+  const PriorityIcon = PRIORITIES[issue.priority].icon;
+  const StatusIcon = STATUSES[issue.status].icon;
+
+  return (
+    <div className="bg-[#16181d] border border-gray-800 rounded-lg p-3 hover:border-gray-600 transition-colors cursor-pointer shadow-sm group">
+      <div className="text-xs text-gray-500 mb-2">{issue.id}</div>
+      <h3 className="text-sm font-medium text-gray-200 mb-4 leading-snug">
+        {issue.title}
+      </h3>
+      
+      <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-800/50">
+        <div className="flex items-center gap-2">
+          {/* Menu Dropdown Simulado para Mudar Status no Card */}
+          <div className="relative flex items-center">
+             <select 
+                value={issue.status}
+                onChange={(e) => updateStatus(issue.id, e.target.value)}
+                className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                title="Mudar Status"
+              >
+                {Object.entries(STATUSES).map(([id, stat]) => (
+                  <option key={id} value={id}>{stat.label}</option>
+                ))}
+              </select>
+             <StatusIcon size={14} className={`${STATUSES[issue.status].color} group-hover:scale-110 transition-transform`} />
+          </div>
+          
+          <div className="flex items-center text-xs text-gray-400 bg-gray-800/50 px-1.5 py-0.5 rounded" title={`Prioridade: ${PRIORITIES[issue.priority].label}`}>
+            <PriorityIcon size={12} className={PRIORITIES[issue.priority].color} />
+          </div>
+        </div>
+        
+        <div className="w-5 h-5 rounded-full bg-blue-900 border border-gray-800 text-blue-300 flex items-center justify-center text-[10px] font-bold" title={`Responsável: ${issue.assignee}`}>
+          {issue.assignee.charAt(0)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// MODAL PARA CRIAR NOVO ITEM
+function CreateIssueModal({ onClose, onSubmit }) {
+  const [title, setTitle] = useState('');
+  const [status, setStatus] = useState('todo');
+  const [priority, setPriority] = useState('none');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    onSubmit({
+      title,
+      status,
+      priority,
+      assignee: 'Não Atribuído' // Padrão simplificado
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-[#16181d] border border-gray-800 rounded-xl w-full max-w-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="flex justify-between items-center p-4 border-b border-gray-800">
+          <h2 className="text-lg font-semibold text-white">Criar Novo Item</h2>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
+            <X size={20} />
+          </button>
+        </div>
+        
+        <form onSubmit={handleSubmit} className="flex flex-col p-4 gap-4">
+          <input 
+            type="text" 
+            placeholder="Título do item..." 
+            autoFocus
+            className="w-full bg-transparent text-xl font-medium text-white placeholder-gray-600 focus:outline-none"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          
+          <div className="flex items-center gap-4 mt-4">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-gray-500 font-medium uppercase">Status</label>
+              <select 
+                value={status} 
+                onChange={(e) => setStatus(e.target.value)}
+                className="bg-gray-800 border border-gray-700 text-sm text-gray-200 rounded-md px-3 py-1.5 focus:outline-none focus:border-blue-500"
+              >
+                {Object.entries(STATUSES).map(([id, stat]) => (
+                  <option key={id} value={id}>{stat.label}</option>
+                ))}
+              </select>
+            </div>
+            
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-gray-500 font-medium uppercase">Prioridade</label>
+              <select 
+                value={priority} 
+                onChange={(e) => setPriority(e.target.value)}
+                className="bg-gray-800 border border-gray-700 text-sm text-gray-200 rounded-md px-3 py-1.5 focus:outline-none focus:border-blue-500"
+              >
+                {Object.entries(PRIORITIES).map(([id, prio]) => (
+                  <option key={id} value={id}>{prio.label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          
+          <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-800">
+            <button 
+              type="button" 
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-gray-400 hover:text-white transition-colors"
+            >
+              Cancelar
+            </button>
+            <button 
+              type="submit"
+              disabled={!title.trim()}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md transition-colors"
+            >
+              Criar Item
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
